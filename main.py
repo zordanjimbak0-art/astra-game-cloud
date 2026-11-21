@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
-ASTRA GAME CLOUD VAULT - WEB SERVER & PORTAL v3.0
+ASTRA GAME CLOUD VAULT - WEB SERVER & PORTAL v3.1
 Chunked Upload Engine + Volume Storage + Catalog Browser
 Mounted Volume: /vault_storage
 Komandan: MUHAMAD DAFFA CAHYA | TCG 7B - PNJ
+v3.1: Auto-cleanup stale chunks, disk space check, DELETE endpoint
 """
 import os
 import json
 import hashlib
 import shutil
+import time
 from datetime import datetime
 from flask import Flask, render_template_string, jsonify, request, send_from_directory, Response
 from werkzeug.utils import secure_filename
@@ -22,6 +24,28 @@ STORAGE_DIR = "/vault_storage" if os.path.exists("/vault_storage") else os.path.
 CHUNKS_DIR  = os.path.join(STORAGE_DIR, ".chunks")
 os.makedirs(STORAGE_DIR, exist_ok=True)
 os.makedirs(CHUNKS_DIR, exist_ok=True)
+
+# ─── AUTO-CLEANUP STALE CHUNKS ON STARTUP ────────────────────────────────────
+# Hapus semua temp chunks yang lebih dari 2 jam (upload gagal/incomplete)
+def cleanup_stale_chunks():
+    if not os.path.exists(CHUNKS_DIR):
+        return 0
+    cleaned = 0
+    now = time.time()
+    try:
+        for d in os.listdir(CHUNKS_DIR):
+            dp = os.path.join(CHUNKS_DIR, d)
+            if os.path.isdir(dp):
+                age = now - os.path.getmtime(dp)
+                if age > 7200:  # 2 jam
+                    shutil.rmtree(dp, ignore_errors=True)
+                    cleaned += 1
+    except Exception:
+        pass
+    return cleaned
+
+_cleaned = cleanup_stale_chunks()
+print(f"[STARTUP] Cleaned {_cleaned} stale chunk folders")
 
 CATALOG_FILE = os.path.join(os.path.dirname(__file__), "game_catalog.json")
 if os.path.exists(CATALOG_FILE):
@@ -191,19 +215,37 @@ def index():
 # ─── CHUNKED UPLOAD: Initiate ─────────────────────────────────────────────────
 @app.route("/api/upload/init", methods=["POST"])
 def upload_init():
-    data = request.json
-    filename  = secure_filename(data.get("filename", "file"))
-    total_chunks = int(data.get("total_chunks", 1))
-    file_size = int(data.get("file_size", 0))
-    upload_id = hashlib.md5(f"{filename}{datetime.utcnow().isoformat()}".encode()).hexdigest()[:12]
-    # Buat folder sementara untuk chunks
-    chunk_folder = os.path.join(CHUNKS_DIR, upload_id)
-    os.makedirs(chunk_folder, exist_ok=True)
-    # Simpan metadata
-    meta = {"filename": filename, "total_chunks": total_chunks, "file_size": file_size, "received": 0}
-    with open(os.path.join(chunk_folder, "meta.json"), "w") as f:
-        json.dump(meta, f)
-    return jsonify({"upload_id": upload_id, "filename": filename, "total_chunks": total_chunks})
+    try:
+        data = request.json or {}
+        filename     = secure_filename(data.get("filename", "file"))
+        total_chunks = int(data.get("total_chunks", 1))
+        file_size    = int(data.get("file_size", 0))
+
+        # ── Disk space check ──────────────────────────────────────────────────
+        try:
+            st = os.statvfs(STORAGE_DIR)
+            free_bytes = st.f_bavail * st.f_frsize
+            # Butuh: file_size (kompress) + 20% buffer untuk chunks
+            needed = int(file_size * 1.2) if file_size else 50 * 1024 * 1024
+            if free_bytes < needed:
+                return jsonify({
+                    "error": "Insufficient disk space",
+                    "free_mb": round(free_bytes / (1024*1024), 1),
+                    "needed_mb": round(needed / (1024*1024), 1)
+                }), 507
+        except AttributeError:
+            pass  # Windows dev mode — skip
+
+        upload_id    = hashlib.md5(f"{filename}{datetime.utcnow().isoformat()}".encode()).hexdigest()[:12]
+        chunk_folder = os.path.join(CHUNKS_DIR, upload_id)
+        os.makedirs(chunk_folder, exist_ok=True)
+        meta = {"filename": filename, "total_chunks": total_chunks, "file_size": file_size, "received": 0}
+        with open(os.path.join(chunk_folder, "meta.json"), "w") as f:
+            json.dump(meta, f)
+        return jsonify({"upload_id": upload_id, "filename": filename, "total_chunks": total_chunks})
+    except Exception as e:
+        import traceback
+        return jsonify({"error": str(e), "trace": traceback.format_exc()[:500]}), 500
 
 # ─── CHUNKED UPLOAD: Upload Chunk ─────────────────────────────────────────────
 @app.route("/api/upload/chunk", methods=["POST"])
@@ -314,9 +356,43 @@ def api_games():
                     "total_games": len(CATALOG_DATA.get("games", {})),
                     "games": CATALOG_DATA.get("games", {})})
 
+# ─── DELETE FILE FROM VAULT ───────────────────────────────────────────────────
+@app.route("/api/delete/<filename>", methods=["DELETE", "POST"])
+def delete_file(filename):
+    safe = secure_filename(filename)
+    fp   = os.path.join(STORAGE_DIR, safe)
+    if not os.path.exists(fp):
+        return jsonify({"error": f"File not found: {safe}"}), 404
+    sz = os.path.getsize(fp)
+    os.remove(fp)
+    return jsonify({"status": "deleted", "filename": safe, "freed_mb": round(sz / (1024*1024), 2)})
+
+# ─── CLEANUP STALE CHUNKS ON-DEMAND ──────────────────────────────────────────
+@app.route("/api/cleanup", methods=["POST", "GET"])
+def cleanup_chunks():
+    n = cleanup_stale_chunks()
+    return jsonify({"status": "ok", "cleaned_folders": n})
+
+# ─── DISK SPACE INFO ─────────────────────────────────────────────────────────
+@app.route("/api/disk", methods=["GET"])
+def disk_info():
+    try:
+        st = os.statvfs(STORAGE_DIR)
+        total  = st.f_blocks * st.f_frsize
+        free   = st.f_bavail * st.f_frsize
+        used   = total - (st.f_bfree * st.f_frsize)
+        return jsonify({
+            "total_mb": round(total / (1024*1024), 1),
+            "used_mb":  round(used  / (1024*1024), 1),
+            "free_mb":  round(free  / (1024*1024), 1),
+            "pct_used": round(used / total * 100, 1) if total else 0
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok", "service": "Astra Game Cloud Vault v3.0",
+    return jsonify({"status": "ok", "service": "Astra Game Cloud Vault v3.1",
                     "timestamp": datetime.utcnow().isoformat(),
                     "storage_active": os.path.exists(STORAGE_DIR)})
 
