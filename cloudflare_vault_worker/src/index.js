@@ -13,222 +13,240 @@ const BASE_QUEUE = [
   },
   {
     "index": 2,
+    "name": "High.Sea.Saga.DX",
+    "size_gb": 0.12,
+    "exe": "KairoGames.exe"
+  },
+  {
+    "index": 3,
     "name": "The.Farmer.Was.Replaced.v2026.04.21",
     "size_gb": 0.29,
     "exe": "TheFarmerWasReplaced.exe"
   },
   {
-    "index": 3,
+    "index": 4,
     "name": "MyVoiceZoo-SteamRIP.com",
     "size_gb": 0.29,
     "exe": "MyVoiceZoo.exe"
   },
   {
-    "index": 4,
+    "index": 5,
     "name": "Bloons TD 5",
     "size_gb": 0.38,
     "exe": "BTD5-Win.exe"
   },
   {
-    "index": 5,
+    "index": 6,
     "name": "Serious Sam The First Encounter",
     "size_gb": 0.4,
     "exe": "SeriousSam.exe"
   },
   {
-    "index": 6,
+    "index": 7,
     "name": "KingdomRushFrontiers",
     "size_gb": 0.41,
     "exe": ""
   },
   {
-    "index": 7,
+    "index": 8,
     "name": "KingdomRush",
     "size_gb": 0.45,
     "exe": ""
   },
   {
-    "index": 8,
+    "index": 9,
     "name": "kingdomrushorigins",
     "size_gb": 0.46,
     "exe": ""
   },
   {
-    "index": 9,
+    "index": 10,
     "name": "Thats-Not-My-Neighbor-SteamRIP.com",
     "size_gb": 0.49,
     "exe": "That's not my neighbor.exe"
   },
   {
-    "index": 10,
+    "index": 11,
     "name": "Stardew Valley",
     "size_gb": 0.65,
     "exe": "Stardew Valley.exe"
   },
   {
-    "index": 11,
+    "index": 12,
     "name": "Midnight.Mazesoba",
     "size_gb": 0.7,
     "exe": "oalinst.exe"
   },
   {
-    "index": 12,
+    "index": 13,
     "name": "Stacklands.v1.5.0.25.ALL.DLC",
     "size_gb": 0.73,
     "exe": "Stacklands.exe"
   },
   {
-    "index": 13,
+    "index": 14,
     "name": "Terraria",
     "size_gb": 0.76,
     "exe": "Terraria.exe"
   },
   {
-    "index": 14,
+    "index": 15,
     "name": "Blasphemous-SteamRIP.com",
     "size_gb": 0.86,
     "exe": "Blasphemous.exe"
   },
   {
-    "index": 15,
+    "index": 16,
     "name": "DREDGE-SteamRIP.com",
     "size_gb": 1.24,
     "exe": "DREDGE.exe"
   },
   {
-    "index": 16,
+    "index": 17,
     "name": "How-to-Fish-SteamRIP.com",
     "size_gb": 1.32,
     "exe": "How to Fish.exe"
   },
   {
-    "index": 17,
+    "index": 18,
     "name": "Kingdom Rush Vengeance",
     "size_gb": 1.33,
     "exe": "Kingdom Rush Vengeance.exe"
   },
   {
-    "index": 18,
+    "index": 19,
     "name": "Snowed.Under",
     "size_gb": 1.36,
     "exe": "SnowProject-Win64-Shipping.exe"
   },
   {
-    "index": 19,
+    "index": 20,
     "name": "Graveyard Keeper 2",
     "size_gb": 1.38,
     "exe": "GraveyardKeeper2.exe"
   },
   {
-    "index": 20,
+    "index": 21,
     "name": "The.Binding.of.Isaac-Repentance-SteamRIP.com",
     "size_gb": 1.56,
     "exe": "ModUploader.exe"
   },
   {
-    "index": 21,
+    "index": 22,
     "name": "Quake",
     "size_gb": 1.78,
     "exe": "glquake.exe"
   },
   {
-    "index": 22,
+    "index": 23,
     "name": "Metal Slug Attack Reloaded",
     "size_gb": 2.51,
     "exe": "MSAR-Win64-Shipping.exe"
   },
   {
-    "index": 23,
+    "index": 24,
+    "name": "Probably Stolen – Cyberpunk Shopkeeper Sim",
+    "size_gb": 3.15,
+    "exe": "Probably Stolen.exe"
+  },
+  {
+    "index": 25,
+    "name": "Kingdom Rush Genesis",
+    "size_gb": 3.36,
+    "exe": "Kingdom Rush Genesis.exe"
+  },
+  {
+    "index": 26,
     "name": "Upin Ipin",
     "size_gb": 5.27,
     "exe": "UIUniverse.exe"
   },
   {
-    "index": 24,
+    "index": 27,
     "name": "Journey to the Savage Planet",
     "size_gb": 5.44,
     "exe": "Towers.exe"
   },
   {
-    "index": 25,
+    "index": 28,
     "name": "Minecraft Dungeons",
     "size_gb": 5.47,
     "exe": "Dungeons.exe"
   },
   {
-    "index": 26,
+    "index": 29,
     "name": "Subnautica",
     "size_gb": 6.59,
     "exe": "Subnautica.exe"
   },
   {
-    "index": 27,
+    "index": 30,
     "name": "AlbionOnline",
     "size_gb": 7.13,
     "exe": "Albion-Online_BE.exe"
   },
   {
-    "index": 28,
+    "index": 31,
     "name": "Raft",
     "size_gb": 7.26,
     "exe": "Raft.exe"
   },
   {
-    "index": 29,
+    "index": 32,
     "name": "Postal 2",
     "size_gb": 7.31,
     "exe": "Postal2.exe"
   },
   {
-    "index": 30,
+    "index": 33,
     "name": "Blasphemous-2-SteamRIP.com",
     "size_gb": 7.36,
     "exe": "Blasphemous 2.exe"
   },
   {
-    "index": 31,
+    "index": 34,
     "name": "Naruto Shippuden UNS Revolution",
     "size_gb": 7.55,
     "exe": "NSUNSR.exe"
   },
   {
-    "index": 32,
+    "index": 35,
     "name": "Subnautica-Below-Zero-SteamRIP.com",
     "size_gb": 8.24,
     "exe": "SubnauticaZero.exe"
   },
   {
-    "index": 33,
+    "index": 36,
     "name": "Serious Sam 2",
     "size_gb": 8.46,
     "exe": "Sam2.exe"
   },
   {
-    "index": 34,
+    "index": 37,
     "name": "Project Zomboid",
     "size_gb": 9.65,
     "exe": "ProjectZomboid64.exe"
   },
   {
-    "index": 35,
+    "index": 38,
     "name": "SpongeBob",
     "size_gb": 9.97,
     "exe": "Ghost.exe"
   },
   {
-    "index": 36,
+    "index": 39,
     "name": "Subnautica 2",
     "size_gb": 14.34,
     "exe": "Subnautica2.exe"
   },
   {
-    "index": 37,
+    "index": 40,
     "name": "Soulmask",
     "size_gb": 23.34,
     "exe": "WS.exe"
   },
   {
-    "index": 38,
+    "index": 41,
     "name": "Naruto Shippuden UNS4",
     "size_gb": 38.9,
     "exe": "NSUNS4.exe"
@@ -398,21 +416,21 @@ function renderGrid() {
   if (!CATALOG) return;
   const q = (document.getElementById('q').value || '').toLowerCase();
   const items = CATALOG.games.filter(g => g.name.toLowerCase().includes(q));
-  document.getElementById('grid').innerHTML = items.map(g =>
-    '<div class="gcard ' + (g.uploaded ? 'ready' : '') + '">' +
-      '<div>' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;">' +
-          '<span class="gmeta">#' + g.index + '</span>' +
-          '<span class="gmeta" style="color:' + (g.uploaded ? '#10b981' : '#f59e0b') + '">' + (g.uploaded ? '✅ CLOUD READY' : '⏳ ' + g.status) + '</span>' +
-        '</div>' +
-        '<div class="gtitle" style="margin-top:6px;">' + g.name + '</div>' +
-        '<div class="gmeta" style="margin-top:4px;">Folder: ' + g.size_gb + ' GB ' + (g.zip_size_gb ? '• Cloud ZIP: ' + g.zip_size_gb + ' GB' : '') + '</div>' +
-      '</div>' +
-      (g.uploaded
-        ? '<a class="btn btn-dl" href="' + g.cloudflare_download_url + '">☁️ Download via Cloudflare Gateway</a>'
-        : '<div class="btn btn-q">Menunggu Giliran Auto-Upload</div>') +
-    '</div>'
-  ).join('');
+  document.getElementById('grid').innerHTML = items.map(g => `
+    <div class="gcard ${g.uploaded ? 'ready' : ''}">
+      <div>
+        <div style="display:flex;justify-content:space-between;gap:8px;">
+          <span class="gmeta">#${g.index}</span>
+          <span class="gmeta" style="color:${g.uploaded ? '#10b981' : '#f59e0b'}">${g.uploaded ? '✅ CLOUD READY' : '⏳ ' + g.status}</span>
+        </div>
+        <div class="gtitle" style="margin-top:6px;">${g.name}</div>
+        <div class="gmeta" style="margin-top:4px;">Folder: ${g.size_gb} GB ${g.zip_size_gb ? '• Cloud ZIP: ' + g.zip_size_gb + ' GB' : ''}</div>
+      </div>
+      ${g.uploaded
+        ? `<a class="btn btn-dl" href="${g.cloudflare_download_url}">☁️ Download via Cloudflare Gateway</a>`
+        : `<div class="btn btn-q">Menunggu Giliran Auto-Upload</div>`}
+    </div>
+  `).join('');
 }
 load();
 setInterval(load, 5000);

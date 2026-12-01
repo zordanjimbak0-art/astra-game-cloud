@@ -35,6 +35,7 @@ const HTTP_PORT: u16 = 7777;
 const UPLOAD_QUEUE: &[&str] = &[
     // Tier 1: Sangat Ringan (< 500 MB)
     "Plants vs Zombies GOTY",
+    "High.Sea.Saga.DX",
     "The.Farmer.Was.Replaced.v2026.04.21",
     "MyVoiceZoo-SteamRIP.com",
     "Bloons TD 5",
@@ -49,7 +50,7 @@ const UPLOAD_QUEUE: &[&str] = &[
     "Stacklands.v1.5.0.25.ALL.DLC",
     "Terraria",
     "Blasphemous-SteamRIP.com",
-    // Tier 3: Sedang (1 GB - 3 GB)
+    // Tier 3: Sedang (1 GB - 4 GB)
     "DREDGE-SteamRIP.com",
     "How-to-Fish-SteamRIP.com",
     "Kingdom Rush Vengeance",
@@ -58,6 +59,8 @@ const UPLOAD_QUEUE: &[&str] = &[
     "The.Binding.of.Isaac-Repentance-SteamRIP.com",
     "Quake",
     "Metal Slug Attack Reloaded",
+    "Probably Stolen – Cyberpunk Shopkeeper Sim",
+    "Kingdom Rush Genesis",
     // Tier 4: Menengah-Besar (5 GB - 10 GB)
     "Upin Ipin",
     "Journey to the Savage Planet",
@@ -335,7 +338,7 @@ fn list_existing_files(client: &Client) -> HashMap<String, String> {
     map
 }
 
-fn update_catalog(game_name: &str, download_url: &str) {
+fn update_catalog(game_name: &str, download_url: &str, cloud_status: &str) {
     let p = vault_path("game_catalog.json");
     let raw = match fs::read_to_string(&p) {
         Ok(r) => r,
@@ -360,13 +363,133 @@ fn update_catalog(game_name: &str, download_url: &str) {
         if let Some(k) = matched_key {
             if let Some(entry) = games.get_mut(&k).and_then(|e| e.as_object_mut()) {
                 entry.insert("cloud_url".into(), Value::String(download_url.to_string()));
-                entry.insert("storage".into(), Value::String("internet_archive".into()));
+                entry.insert("storage".into(), Value::String("cloudflare_gateway".into()));
+                entry.insert("cloud_status".into(), Value::String(cloud_status.to_string()));
                 entry.insert("uploaded_at".into(), Value::String(Utc::now().to_rfc3339()));
             }
             if let Ok(out) = serde_json::to_string_pretty(&catalog) {
                 let _ = fs::write(&p, out);
-                log_msg(&format!("  📋 Catalog updated: {}", k), "INFO");
+                log_msg(&format!("  📋 Catalog updated ({}): {}", cloud_status, k), "INFO");
             }
+        }
+    }
+}
+
+fn is_auto_delete_enabled() -> bool {
+    let p = vault_path("cloudflare_config.json");
+    if let Ok(raw) = fs::read_to_string(&p) {
+        if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+            return v
+                .get("auto_delete_after_upload")
+                .and_then(|b| b.as_bool())
+                .unwrap_or(true);
+        }
+    }
+    true
+}
+
+fn verify_uploaded_on_archive(client: &Client, filename: &str) -> bool {
+    let url = format!("https://archive.org/metadata/{}/files", IA_IDENTIFIER);
+    for _ in 0..3 {
+        if let Ok(resp) = client.get(&url).timeout(Duration::from_secs(20)).send() {
+            if resp.status().is_success() {
+                if let Ok(val) = resp.json::<Value>() {
+                    if let Some(arr) = val.get("result").and_then(|v| v.as_array()) {
+                        for item in arr {
+                            let name = item.get("name").and_then(|n| n.as_str()).unwrap_or("");
+                            let sz = item
+                                .get("size")
+                                .and_then(|s| s.as_str().and_then(|x| x.parse::<u64>().ok()).or_else(|| s.as_u64()))
+                                .unwrap_or(0);
+                            if name == filename && sz > 100_000 {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        thread::sleep(Duration::from_secs(3));
+    }
+    false
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) {
+    if fs::create_dir_all(dst).is_err() {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(src) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let target = dst.join(entry.file_name());
+            if p.is_dir() {
+                copy_dir_recursive(&p, &target);
+            } else {
+                let _ = fs::copy(&p, &target);
+            }
+        }
+    }
+}
+
+fn clear_readonly_recursive(dir: &Path) {
+    for entry in WalkDir::new(dir).into_iter().filter_map(|e| e.ok()) {
+        let p = entry.path();
+        if let Ok(meta) = fs::metadata(p) {
+            let mut perms = meta.permissions();
+            if perms.readonly() {
+                perms.set_readonly(false);
+                let _ = fs::set_permissions(p, perms);
+            }
+        }
+    }
+}
+
+fn safe_offload_local_game(client: &Client, game_name: &str, filename: &str) -> Option<f64> {
+    if !is_auto_delete_enabled() {
+        return None;
+    }
+    let game_path = Path::new(GAMES_DIR).join(game_name);
+    if !game_path.is_dir() {
+        return None;
+    }
+    if !verify_uploaded_on_archive(client, filename) {
+        log_msg(
+            &format!("  ⚠️ Verifikasi Archive.org belum terkonfirmasi untuk {}, tunda hapus lokal!", filename),
+            "WARN",
+        );
+        return None;
+    }
+
+    // 1. Backup folder Save internal sebelum penghapusan
+    let save_dst_root = Path::new(r"D:\Game\DAFFA_SAVE_VAULT\Auto_Offload_Saves").join(game_name);
+    for cand in ["Save", "Saves", "save", "saves", "Saved", "Profile", "Backups"] {
+        let cand_dir = game_path.join(cand);
+        if cand_dir.is_dir() {
+            copy_dir_recursive(&cand_dir, &save_dst_root.join(cand));
+        }
+    }
+
+    // Backup external save di AppData/Documents (non-fatal)
+    let _ = std::process::Command::new("python")
+        .arg(vault_path("astra_cloud_manager.py"))
+        .arg("--backup-save")
+        .arg(game_name)
+        .output();
+
+    let raw_bytes = dir_size_bytes(&game_path);
+    clear_readonly_recursive(&game_path);
+    match fs::remove_dir_all(&game_path) {
+        Ok(_) => {
+            let freed_gb = raw_bytes as f64 / 1_073_741_824.0;
+            log_msg(
+                &format!("  🗑️ Offloaded: Folder lokal '{}' dihapus (SSD lega +{:.2} GB)", game_name, freed_gb),
+                "INFO",
+            );
+            Some(freed_gb)
+        }
+        Err(e) => {
+            log_msg(&format!("  ⚠️ Gagal hapus '{}': {}", game_name, e), "WARN");
+            None
         }
     }
 }
@@ -877,13 +1000,20 @@ fn main() {
 
         if let Some(url) = live_existing.get(&filename) {
             log_msg(&format!("  ⏭ Already on archive.org ({}) — SKIP", filename), "INFO");
-            update_catalog(game_name, url);
+            let offloaded = safe_offload_local_game(&api_client, game_name, &filename).is_some();
+            update_catalog(game_name, url, if offloaded { "CLOUD_PARKED" } else { "CLOUD_READY" });
             state.uploaded.insert(game_name.to_string(), url.clone());
             save_state(&state, &shared);
             continue;
         }
 
         if state.uploaded.contains_key(game_name) {
+            let offloaded = safe_offload_local_game(&api_client, game_name, &filename).is_some();
+            if offloaded {
+                if let Some(url) = state.uploaded.get(game_name).cloned() {
+                    update_catalog(game_name, &url, "CLOUD_PARKED");
+                }
+            }
             log_msg(&format!("  ⏭ State: sudah uploaded ({}) — SKIP", game_name), "INFO");
             continue;
         }
@@ -932,17 +1062,23 @@ fn main() {
 
                     match res {
                         Ok(url) => {
-                            update_catalog(game_name, &url);
+                            let freed_opt = safe_offload_local_game(&api_client, game_name, &filename);
+                            let status_lbl = if freed_opt.is_some() { "CLOUD_PARKED" } else { "CLOUD_READY" };
+                            update_catalog(game_name, &url, status_lbl);
                             state.uploaded.insert(game_name.to_string(), url.clone());
                             state.last_run = Some(Utc::now().to_rfc3339());
                             save_state(&state, &shared);
                             uploaded_ok = true;
 
+                            let offload_note = match freed_opt {
+                                Some(gb) => format!("\n🗑️ Folder lokal dihapus → SSD D: lega +{:.2} GB (Main via Daffa Master Game)", gb),
+                                None => String::new(),
+                            };
                             let done_cnt = state.uploaded.len();
                             send_telegram(
                                 &api_client,
                                 &format!(
-                                    "✅ <b>[{}/{}] {} SELESAI!</b>\n📦 Ukuran ZIP: {:.3} GB\n🔗 <a href='{}'>Download ZIP</a>\n📊 Total Selesai: {}/{} ({:.1}%)",
+                                    "✅ <b>[{}/{}] {} SELESAI!</b>\n📦 Ukuran ZIP: {:.3} GB\n🔗 <a href='{}'>Download ZIP</a>\n📊 Total Selesai: {}/{} ({:.1}%){}",
                                     idx + 1,
                                     UPLOAD_QUEUE.len(),
                                     game_name,
@@ -950,7 +1086,8 @@ fn main() {
                                     url,
                                     done_cnt,
                                     UPLOAD_QUEUE.len(),
-                                    (done_cnt as f64 / UPLOAD_QUEUE.len() as f64) * 100.0
+                                    (done_cnt as f64 / UPLOAD_QUEUE.len() as f64) * 100.0,
+                                    offload_note
                                 ),
                             );
                             log_msg(&format!("  ✅ SELESAI → {}", url), "INFO");
