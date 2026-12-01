@@ -21,9 +21,6 @@ use zip::{CompressionMethod, ZipWriter};
 // Komandan: MUHAMAD DAFFA CAHYA | Zero-AI / Zero-GIL / Safe Auto-Offload
 // ═══════════════════════════════════════════════════════════════════════════
 
-const IA_ACCESS_KEY: &str = "SET_VIA_ENV_IA_ACCESS_KEY";
-const IA_SECRET_KEY: &str = "SET_VIA_ENV_IA_SECRET_KEY";
-const IA_ENDPOINT: &str = "https://s3.us.archive.org";
 const IA_IDENTIFIER: &str = "astra-game-vault-daffa";
 const GH_RELAY_REPO: &str = "zordanjimbak0-art/astra-vault-relay";
 
@@ -661,6 +658,13 @@ impl Read for AtomicProgressReader {
     }
 }
 
+fn norm_asset_key(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
 fn ensure_gh_release(client: &Client, token: &str, tag: &str, game_name: &str) -> Result<(String, HashMap<String, u64>), String> {
     let tag_url = format!("https://api.github.com/repos/{}/releases/tags/{}", GH_RELAY_REPO, tag);
     let resp = client
@@ -706,7 +710,7 @@ fn ensure_gh_release(client: &Client, token: &str, tag: &str, game_name: &str) -
     if let Some(arr) = val.get("assets").and_then(|a| a.as_array()) {
         for a in arr {
             if let (Some(nm), Some(sz)) = (a.get("name").and_then(|v| v.as_str()), a.get("size").and_then(|v| v.as_u64())) {
-                existing_assets.insert(nm.to_string(), sz);
+                existing_assets.insert(norm_asset_key(nm), sz);
             }
         }
     }
@@ -725,13 +729,13 @@ fn upload_parts_parallel_gh(
 ) -> Result<(), String> {
     let (base_upload_url, existing_assets) = ensure_gh_release(api_client, token, tag, game_name)?;
 
-    // Kumpulkan part yang belum ada / size belum cocok
+    // Kumpulkan part yang belum ada / size belum cocok (pakai normalized alphanumeric key!)
     let mut pending: Vec<(PathBuf, String, u64)> = Vec::new();
     let mut already_bytes = 0u64;
     for p in parts {
         let fname = p.file_name().unwrap().to_string_lossy().to_string();
         let fsz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        if existing_assets.get(&fname).copied() == Some(fsz) && fsz > 0 {
+        if existing_assets.get(&norm_asset_key(&fname)).copied() == Some(fsz) && fsz > 0 {
             already_bytes += fsz;
             log_msg(&format!("    ⏭ Part '{}' sudah lengkap di Relay — SKIP", fname), "INFO");
         } else {
@@ -868,7 +872,7 @@ fn upload_parts_parallel_gh(
     for p in parts {
         let fname = p.file_name().unwrap().to_string_lossy().to_string();
         let fsz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        if verified_assets.get(&fname).copied() != Some(fsz) || fsz == 0 {
+        if verified_assets.get(&norm_asset_key(&fname)).copied() != Some(fsz) || fsz == 0 {
             return Err(format!("Verifikasi ukuran gagal untuk {}", fname));
         }
     }
