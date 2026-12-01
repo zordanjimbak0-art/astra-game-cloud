@@ -1,4 +1,4 @@
-use chrono::{Local, Utc};
+﻿use chrono::{Local, Utc};
 use reqwest::blocking::{Body, Client};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -274,6 +274,19 @@ fn handle_http_client(mut stream: TcpStream, shared: &SharedState) {
         );
         let _ = stream.write_all(header.as_bytes());
         let _ = stream.write_all(&body);
+    } else if clean_path.starts_with("/download/") {
+        let raw_name = clean_path.trim_start_matches("/download/");
+        let clean_name = raw_name.trim_end_matches(".zip");
+        let zip_name = format!("{}.zip", clean_name);
+        let target = format!(
+            "https://archive.org/download/{}/{}",
+            IA_IDENTIFIER, zip_name
+        );
+        let header = format!(
+            "HTTP/1.1 302 Found\r\nLocation: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            target
+        );
+        let _ = stream.write_all(header.as_bytes());
     } else {
         let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
     }
@@ -720,13 +733,69 @@ fn main() {
             failed: Vec::new(),
             queue: UPLOAD_QUEUE.iter().map(|s| s.to_string()).collect(),
             archive_url: format!("https://archive.org/details/{}", IA_IDENTIFIER),
-            engine: "Rust Native v2.0 (x86_64)".into(),
+            engine: "Rust Native v2.1 (Cloudflare Edge Sync)".into(),
             updated_at: Local::now().to_rfc3339(),
         },
         last_disk_write: Instant::now(),
     }));
 
     start_http_server(Arc::clone(&shared));
+
+    // Background thread: sinkronisasi live telemetry ke Cloudflare Edge Worker (0 Token AI)
+    {
+        let cf_shared = Arc::clone(&shared);
+        thread::spawn(move || {
+            let cf_client = match Client::builder()
+                .connect_timeout(Duration::from_secs(10))
+                .timeout(Duration::from_secs(12))
+                .build()
+            {
+                Ok(c) => c,
+                Err(_) => return,
+            };
+            loop {
+                thread::sleep(Duration::from_secs(8));
+                let cfg_path = vault_path("cloudflare_config.json");
+                let (mut worker_url, mut sync_key) = (String::new(), "astra-daffa-sync-2026".to_string());
+                if let Ok(raw) = fs::read_to_string(&cfg_path) {
+                    if let Ok(val) = serde_json::from_str::<Value>(&raw) {
+                        if let Some(u) = val.get("worker_url").and_then(|v| v.as_str()) {
+                            worker_url = u.trim().trim_end_matches('/').to_string();
+                        }
+                        if let Some(k) = val.get("sync_key").and_then(|v| v.as_str()) {
+                            if !k.trim().is_empty() {
+                                sync_key = k.trim().to_string();
+                            }
+                        }
+                    }
+                }
+                if worker_url.is_empty() {
+                    continue;
+                }
+                let payload_opt = if let Ok(guard) = cf_shared.lock() {
+                    Some(serde_json::json!({
+                        "status": guard.live.status,
+                        "current_game": guard.live.current_game,
+                        "current_bytes": guard.live.current_bytes,
+                        "total_bytes": guard.live.total_bytes,
+                        "percent": guard.live.percent,
+                        "speed_kb": guard.live.speed_kb,
+                        "eta_seconds": guard.live.eta_seconds,
+                        "engine": guard.live.engine
+                    }))
+                } else {
+                    None
+                };
+                if let Some(payload) = payload_opt {
+                    let _ = cf_client
+                        .post(format!("{}/api/sync", worker_url))
+                        .header("Authorization", format!("Bearer {}", sync_key))
+                        .json(&payload)
+                        .send();
+                }
+            }
+        });
+    }
 
     let api_client = Client::builder()
         .connect_timeout(Duration::from_secs(30))
@@ -955,3 +1024,4 @@ fn main() {
         ),
     );
 }
+
