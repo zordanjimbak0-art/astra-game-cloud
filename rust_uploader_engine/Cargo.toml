@@ -1,0 +1,21 @@
+[package]
+name = "astra_vault_uploader"
+version = "2.0.0"
+edition = "2021"
+authors = ["Muhamad Daffa Cahya <Komandan ASTRA>"]
+description = "ASTRA Game Cloud Vault — Zero-AI Native Rust S3 Uploader & HUD Engine"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+walkdir = "2.5"
+chrono = { version = "0.4", features = ["serde"] }
+urlencoding = "2.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
